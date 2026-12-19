@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <title>Interaktive Digitale Ampel</title>
+
+    <!-- PWA & Home-Screen Meta-Tags für iOS & Android -->
+    <meta name="theme-color" content="#090d16">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Ampel">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <!-- Eingebettetes App-Icon (SVG Data-URI) -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23090d16'/%3E%3Crect x='54' y='20' width='72' height='140' rx='36' fill='%2318181b' stroke='%2327272a' stroke-width='4'/%3E%3Ccircle cx='90' cy='52' r='16' fill='%23ff2e2e'/%3E%3Ccircle cx='90' cy='90' r='16' fill='%23ffbe0b'/%3E%3Ccircle cx='90' cy='128' r='16' fill='%2310e669'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23090d16'/%3E%3Crect x='54' y='20' width='72' height='140' rx='36' fill='%2318181b' stroke='%2327272a' stroke-width='4'/%3E%3Ccircle cx='90' cy='52' r='16' fill='%23ff2e2e'/%3E%3Ccircle cx='90' cy='90' r='16' fill='%23ffbe0b'/%3E%3Ccircle cx='90' cy='128' r='16' fill='%2310e669'/%3E%3C/svg%3E">
+
+    <!-- Eingebettetes Web App Manifest für Vollbildmodus (Standalone) -->
+    <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Digitale%20Ampel%22%2C%22short_name%22%3A%22Ampel%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23090d16%22%2C%22theme_color%22%3A%22%23090d16%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%2520viewBox%3D'0%25200%2520180%2520180'%253E%253Crect%2520width%3D'180'%2520height%3D'180'%2520rx%3D'40'%2520fill%3D'%2523090d16'%2F%253E%253Crect%2520x%3D'54'%2520y%3D'20'%2520width%3D'72'%2520height%3D'140'%2520rx%3D'36'%2520fill%3D'%252318181b'%2520stroke%3D'%252327272a'%2520stroke-width%3D'4'%2F%253E%253Ccircle%2520cx%3D'90'%2520cy%3D'52'%2520r%3D'16'%2520fill%3D'%2523ff2e2e'%2F%253E%253Ccircle%2520cx%3D'90'%2520cy%3D'90'%2520r%3D'16'%2520fill%3D'%2523ffbe0b'%2F%253E%253Ccircle%2520cx%3D'90'%2520cy%3D'128'%2520r%3D'16'%2520fill%3D'%252310e669'%2F%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22180x180%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+
+    <!-- Tailwind CSS für responsives Layout und Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding-top: max(1.25rem, env(safe-area-inset-top));
+            padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+            padding-left: max(1rem, env(safe-area-inset-left));
+            padding-right: max(1rem, env(safe-area-inset-right));
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Realistische Leucht- und Glaseffekte für die Ampellichter */
+        .traffic-light {
+            position: relative;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 
+                inset 0 8px 18px rgba(0, 0, 0, 0.9),
+                inset 0 -4px 10px rgba(255, 255, 255, 0.05),
+                0 2px 6px rgba(0, 0, 0, 0.8);
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        /* Leichter Glanzreflex auf dem Glas */
+        .traffic-light::after {
+            content: '';
+            position: absolute;
+            top: 8%;
+            left: 15%;
+            width: 70%;
+            height: 35%;
+            border-radius: 50%;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 100%);
+            pointer-events: none;
+        }
+
+        /* Inaktive (ausgeschaltete) Zustände */
+        .light-red.off {
+            background: radial-gradient(circle at 50% 45%, #3d1212 0%, #1c0707 80%, #0f0303 100%);
+        }
+        .light-yellow.off {
+            background: radial-gradient(circle at 50% 45%, #3d2c0b 0%, #1c1404 80%, #0f0a02 100%);
+        }
+        .light-green.off {
+            background: radial-gradient(circle at 50% 45%, #0c381f 0%, #051c0f 80%, #020f08 100%);
+        }
+
+        /* Aktive (leuchtende) Zustände mit starkem Glow */
+        .light-red.on {
+            background: radial-gradient(circle at 50% 45%, #ff8787 0%, #ff2e2e 45%, #c90000 100%);
+            box-shadow:
+                0 0 25px 5px rgba(255, 46, 46, 0.85),
+                0 0 70px 18px rgba(255, 46, 46, 0.45),
+                inset 0 0 18px rgba(255, 200, 200, 0.8);
+            transform: scale(1.02);
+        }
+
+        .light-yellow.on {
+            background: radial-gradient(circle at 50% 45%, #fff3a1 0%, #ffbe0b 45%, #d48800 100%);
+            box-shadow:
+                0 0 25px 5px rgba(255, 190, 11, 0.85),
+                0 0 70px 18px rgba(255, 190, 11, 0.45),
+                inset 0 0 18px rgba(255, 248, 200, 0.85);
+            transform: scale(1.02);
+        }
+
+        .light-green.on {
+            background: radial-gradient(circle at 50% 45%, #9effc4 0%, #10e669 45%, #009e40 100%);
+            box-shadow:
+                0 0 25px 5px rgba(16, 230, 105, 0.85),
+                0 0 70px 18px rgba(16, 230, 105, 0.45),
+                inset 0 0 18px rgba(210, 255, 228, 0.85);
+            transform: scale(1.02);
+        }
+
+        /* Metallisches Gehäuse der Ampel */
+        .traffic-housing {
+            background: linear-gradient(145deg, #27272a 0%, #18181b 50%, #09090b 100%);
+            box-shadow:
+                0 25px 50px -12px rgba(0, 0, 0, 0.9),
+                inset 0 2px 3px rgba(255, 255, 255, 0.12),
+                inset 0 -4px 8px rgba(0, 0, 0, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Schirm / Blende über jedem Licht */
+        .visor {
+            position: relative;
+        }
+        .visor::before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: -8px;
+            right: -8px;
+            height: 55%;
+            border-top: 8px solid #141417;
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-radius: 50% 50% 0 0;
+            pointer-events: none;
+            z-index: 10;
+            filter: drop-shadow(0 6px 4px rgba(0, 0, 0, 0.7));
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6">
+
+    <main class="w-full max-w-4xl flex flex-col md:flex-row items-center justify-center gap-8 md:gap-14">
+        
+        <!-- Linke Spalte: Die realistische Ampel -->
+        <div class="flex flex-col items-center">
+            <!-- Ampelgehäuse -->
+            <div class="traffic-housing rounded-[3rem] p-5 sm:p-6 flex flex-col gap-5 sm:gap-6 w-36 sm:w-44">
+                
+                <!-- Rotes Licht -->
+                <div class="visor flex justify-center">
+                    <button 
+                        id="light-red" 
+                        type="button"
+                        aria-label="Rotes Licht einschalten"
+                        onclick="setLight('red')"
+                        class="traffic-light light-red off w-24 h-24 sm:w-28 sm:h-28 rounded-full focus:outline-none focus:ring-2 focus:ring-red-400/50"
+                    ></button>
+                </div>
+
+                <!-- Gelbes Licht -->
+                <div class="visor flex justify-center">
+                    <button 
+                        id="light-yellow" 
+                        type="button"
+                        aria-label="Gelbes Licht einschalten"
+                        onclick="setLight('yellow')"
+                        class="traffic-light light-yellow off w-24 h-24 sm:w-28 sm:h-28 rounded-full focus:outline-none focus:ring-2 focus:ring-amber-400/50"
+                    ></button>
+                </div>
+
+                <!-- Grünes Licht -->
+                <div class="visor flex justify-center">
+                    <button 
+                        id="light-green" 
+                        type="button"
+                        aria-label="Grünes Licht einschalten"
+                        onclick="setLight('green')"
+                        class="traffic-light light-green off w-24 h-24 sm:w-28 sm:h-28 rounded-full focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
+                    ></button>
+                </div>
+
+            </div>
+
+            <!-- Ampelmast -->
+            <div class="w-10 sm:w-12 h-12 sm:h-16 bg-gradient-to-r from-zinc-900 via-zinc-700 to-zinc-900 border-x border-zinc-800 shadow-2xl"></div>
+        </div>
+
+        <!-- Rechte Spalte: Bedienfeld & Status -->
+        <div class="w-full max-w-sm bg-slate-900/70 backdrop-blur-md border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col gap-6">
+            
+            <!-- Titel & Statusanzeige -->
+            <div class="text-center md:text-left">
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">Digitale Ampel</h1>
+                <p class="text-slate-400 text-sm mt-1">Klicke direkt auf eine Leuchte oder nutze die Steuerung.</p>
+                
+                <div class="mt-4 inline-flex items-center gap-2.5 bg-slate-950/80 border border-slate-800 px-4 py-2 rounded-full">
+                    <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]"></span>
+                    <span id="status-text" class="text-sm font-medium text-slate-200">Status: Rot (Halt)</span>
+                </div>
+            </div>
+
+            <!-- Steuerbuttons für Farben -->
+            <div class="grid grid-cols-3 gap-3">
+                <button 
+                    id="btn-red"
+                    onclick="setLight('red')"
+                    class="control-btn flex flex-col items-center justify-center gap-2 py-3.5 px-2 rounded-2xl bg-slate-800/90 hover:bg-red-500/20 border border-slate-700 hover:border-red-500/60 transition-all active:scale-95 focus:outline-none"
+                >
+                    <span class="w-4 h-4 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]"></span>
+                    <span class="text-sm font-semibold">Rot</span>
+                </button>
+
+                <button 
+                    id="btn-yellow"
+                    onclick="setLight('yellow')"
+                    class="control-btn flex flex-col items-center justify-center gap-2 py-3.5 px-2 rounded-2xl bg-slate-800/90 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500/60 transition-all active:scale-95 focus:outline-none"
+                >
+                    <span class="w-4 h-4 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]"></span>
+                    <span class="text-sm font-semibold">Gelb</span>
+                </button>
+
+                <button 
+                    id="btn-green"
+                    onclick="setLight('green')"
+                    class="control-btn flex flex-col items-center justify-center gap-2 py-3.5 px-2 rounded-2xl bg-slate-800/90 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500/60 transition-all active:scale-95 focus:outline-none"
+                >
+                    <span class="w-4 h-4 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"></span>
+                    <span class="text-sm font-semibold">Grün</span>
+                </button>
+            </div>
+
+            <!-- Zusatzoptionen: Aus & Automatik -->
+            <div class="grid grid-cols-2 gap-3 pt-1 border-t border-slate-800/80">
+                <button 
+                    id="btn-off"
+                    onclick="setLight('off')"
+                    class="py-3 px-4 rounded-2xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 font-medium text-sm transition-all active:scale-95 flex items-center justify-center gap-2 focus:outline-none"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 11-12.728 0M12 3v9"></path>
+                    </svg>
+                    Aus
+                </button>
+
+                <button 
+                    id="btn-auto"
+                    onclick="toggleAuto()"
+                    class="py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 border border-indigo-500 text-white font-medium text-sm transition-all active:scale-95 flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 focus:outline-none"
+                >
+                    <svg id="auto-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span id="auto-text">Automatik</span>
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // DOM-Elemente referenzieren
+        const lightRed = document.getElementById('light-red');
+        const lightYellow = document.getElementById('light-yellow');
+        const lightGreen = document.getElementById('light-green');
+
+        const btnRed = document.getElementById('btn-red');
+        const btnYellow = document.getElementById('btn-yellow');
+        const btnGreen = document.getElementById('btn-green');
+        const btnOff = document.getElementById('btn-off');
+        const btnAuto = document.getElementById('btn-auto');
+        const autoText = document.getElementById('auto-text');
+
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+
+        // Zustand für den Automatik-Modus
+        let isAutoRunning = false;
+        let autoTimer = null;
+        let autoStep = 0;
+
+        // Realistische deutsche Ampelphasen: Rot -> Rot-Gelb -> Grün -> Gelb
+        const autoSequence = [
+            { colors: ['red'], duration: 3000, label: 'Automatik: Rot (Halt)', dotClass: 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]' },
+            { colors: ['red', 'yellow'], duration: 1500, label: 'Automatik: Rot-Gelb (Bereit)', dotClass: 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.8)]' },
+            { colors: ['green'], duration: 3500, label: 'Automatik: Grün (Fahren)', dotClass: 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]' },
+            { colors: ['yellow'], duration: 1500, label: 'Automatik: Gelb (Achtung)', dotClass: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]' }
+        ];
+
+        /**
+         * Löst bei unterstützten Geräten eine kurze haptische Vibration aus
+         */
+        function triggerHaptic(duration = 15) {
+            if (navigator.vibrate) {
+                navigator.vibrate(duration);
+            }
+        }
+
+        /**
+         * Schaltet ein einzelnes Licht manuell (stoppt den Automatik-Modus)
+         */
+        function setLight(color) {
+            triggerHaptic(18);
+            stopAuto();
+            resetButtonStyles();
+
+            if (color === 'red') {
+                applyLights(['red']);
+                btnRed.classList.add('ring-2', 'ring-red-500', 'bg-red-500/20', 'border-red-500');
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]';
+                statusText.textContent = 'Status: Rot (Halt)';
+            } else if (color === 'yellow') {
+                applyLights(['yellow']);
+                btnYellow.classList.add('ring-2', 'ring-amber-400', 'bg-amber-500/20', 'border-amber-400');
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]';
+                statusText.textContent = 'Status: Gelb (Achtung)';
+            } else if (color === 'green') {
+                applyLights(['green']);
+                btnGreen.classList.add('ring-2', 'ring-emerald-500', 'bg-emerald-500/20', 'border-emerald-500');
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]';
+                statusText.textContent = 'Status: Grün (Fahren)';
+            } else {
+                applyLights([]);
+                btnOff.classList.add('ring-2', 'ring-slate-400', 'bg-slate-700', 'text-white');
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+                statusText.textContent = 'Status: Ausgeschaltet';
+            }
+        }
+
+        /**
+         * Führt den nächsten Schritt im Automatik-Modus aus
+         */
+        function runAutoStep() {
+            if (!isAutoRunning) return;
+
+            const current = autoSequence[autoStep];
+            applyLights(current.colors);
+            statusDot.className = `w-2.5 h-2.5 rounded-full ${current.dotClass}`;
+            statusText.textContent = current.label;
+
+            autoStep = (autoStep + 1) % autoSequence.length;
+            autoTimer = setTimeout(runAutoStep, current.duration);
+        }
+
+        /**
+         * Stoppt den Automatik-Modus
+         */
+        function stopAuto() {
+            isAutoRunning = false;
+            if (autoTimer) {
+                clearTimeout(autoTimer);
+                autoTimer = null;
+            }
+            autoText.textContent = 'Automatik';
+            btnAuto.className = 'py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 border border-indigo-500 text-white font-medium text-sm transition-all active:scale-95 flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 focus:outline-none';
+        }
+
+        /**
+         * Schaltet den Automatik-Modus ein oder aus
+         */
+        function toggleAuto() {
+            triggerHaptic(25);
+            if (isAutoRunning) {
+                stopAuto();
+                setLight('red');
+            } else {
+                resetButtonStyles();
+                isAutoRunning = true;
+                autoStep = 0;
+                autoText.textContent = 'Stopp';
+                btnAuto.className = 'py-3 px-4 rounded-2xl bg-rose-600 hover:bg-rose-500 border border-rose-500 text-white font-medium text-sm transition-all active:scale-95 flex items-center justify-center gap-2 shadow-lg shadow-rose-500/25 focus:outline-none';
+                runAutoStep();
+            }
+        }
+
+        // Standardzustand beim Laden: Rot
+        setLight('red');
+    </script>
+</body>
+</html>
